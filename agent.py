@@ -11,23 +11,41 @@ Reference : Projet 0 fourni par l'enseignant (fonction _run_gemini).
 """
 
 import os
+
 from dotenv import load_dotenv
+
+# Il est préférable d'importer la librairie ici. L'erreur d'importation
+# sera levée plus bas si elle n'est pas installée, pour garder la compatibilité.
+try:
+    import google.generativeai as genai
+except ImportError:
+    genai = None  # On gérera l'erreur dans la fonction si l'import a échoué.
 
 load_dotenv()
 
-MODEL_NAME = "gemini-3.5-flash"
+# Le nom du modèle "gemini-3.5-flash" est incorrect.
+# "gemini-1.5-flash-latest" pointe vers la version la plus récente et performante du modèle Flash.
+MODEL_NAME = "gemini-1.5-flash-latest"
 
 
-def run_agent(system_prompt, user_prompt):
+def run_agent(system_prompt, user_prompt, generation_config=None):
     """
     Appelle le modele Gemini avec un prompt systeme et un prompt utilisateur,
     et renvoie le texte de la reponse.
 
+    Accepte une configuration de generation optionnelle pour ajuster des parametres
+    comme la "temperature".
+
     Leve une exception explicite si la cle API est absente ou invalide,
     afin que app.py puisse l'afficher proprement a l'utilisateur.
     """
-    api_key = os.getenv("GEMINI_API_KEY")
+    if not genai:
+        raise ImportError(
+            "La bibliotheque google-genai n'est pas installee. "
+            "Executez : pip install google-genai"
+        )
 
+    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise ValueError(
             "La cle GEMINI_API_KEY est absente. "
@@ -35,32 +53,18 @@ def run_agent(system_prompt, user_prompt):
         )
 
     try:
-        from google import genai
-    except ImportError as error:
-        raise ImportError(
-            "La bibliotheque google-genai n'est pas installee. "
-            "Executez : pip install google-genai"
-        ) from error
+        genai.configure(api_key=api_key)
 
-    try:
-        client = genai.Client(api_key=api_key)
-
-        full_prompt = f"""
-Instructions de l'agent :
-{system_prompt}
-
-Demande de l'utilisateur :
-{user_prompt}
-"""
-
-        response = client.models.generate_content(
-            model=MODEL_NAME,
-            contents=full_prompt,
+        model = genai.GenerativeModel(
+            model_name=MODEL_NAME,
+            system_instruction=system_prompt,
+            generation_config=generation_config,
         )
 
-        if not response or not response.text:
-            raise RuntimeError("La reponse de l'API est vide.")
+        response = model.generate_content(user_prompt)
 
+        if not response.parts:
+            raise RuntimeError("La reponse de l'API est vide ou mal formee.")
         return response.text
 
     except Exception as error:
