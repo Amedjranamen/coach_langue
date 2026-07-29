@@ -13,9 +13,17 @@ Reference : Projet 0 fourni par l'enseignant (fonction _run_gemini).
 import os
 from dotenv import load_dotenv
 
+# Imports globaux pour éviter les problèmes de portée (UnboundLocalError)
+try:
+    from google import genai
+    from google.genai import types
+except ImportError as err:
+    genai = None
+    types = None
+
 load_dotenv()
 
-MODEL_NAME = "gemini-3.5-flash"
+MODEL_NAME = "gemini-2.5-flash"
 
 
 def run_agent(system_prompt, user_prompt):
@@ -26,28 +34,23 @@ def run_agent(system_prompt, user_prompt):
     Leve une exception explicite si la cle API est absente ou invalide,
     afin que app.py puisse l'afficher proprement a l'utilisateur.
     """
+    if genai is None or types is None:
+        raise ImportError(
+            "La bibliotheque google-genai n'est pas installee. "
+            "Executez : pip install google-genai"
+        )
+
     api_key = os.getenv("GEMINI_API_KEY")
 
     if not api_key:
         raise ValueError(
             "La cle GEMINI_API_KEY est absente. "
-            "Verifiez votre fichier .env a la racine du projet."
+            "Verifiez vos variables d'environnement sur Render ou dans le fichier .env."
         )
 
     try:
-        from google import genai
-    except ImportError as error:
-        raise ImportError(
-            "La bibliotheque google-genai n'est pas installee. "
-            "Executez : pip install google-genai"
-        ) from error
-
-    try:
-        from google.genai import types
-
         # Timeout explicite (en millisecondes) pour eviter un blocage
         # reseau indefini : au-dela de 30s sans reponse, on abandonne
-        # proprement plutot que de rester bloque sur le socket.
         client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(timeout=30000),
@@ -72,7 +75,4 @@ Demande de l'utilisateur :
         return response.text
 
     except Exception as error:
-        # On remonte une erreur claire, geree ensuite dans app.py.
-        # Si l'appel bloque tres longtemps avant d'echouer, cela vient
-        # generalement d'un souci reseau/proxy/VPN local, pas du code.
-        raise RuntimeError(f"Erreur lors de l'appel a l'API Gemini : {error}") from error
+        raise RuntimeError(f"Erreur lors de l'appel a l'API : {error}") from error

@@ -24,12 +24,6 @@ Streamlit :
   l'écran d'accueil (juste après le message de bienvenue, avant la première réponse de
   l'étudiant) — remplace la photo de la maquette.
 
-### Pourquoi une icône en dégradé plutôt qu'une vraie photo
-La maquette utilise une photo de stock (aéroport). Je ne peux pas l'intégrer telle quelle dans
-le livrable : ce sont des images protégées par le droit d'auteur, pas d'origine libre de droits
-identifiable. Une icône en dégradé (générée en CSS, sans dépendance externe) reproduit l'esprit
-visuel — un repère fort par sujet — sans ce risque, et sans lien externe cassable.
-
 ### Volontairement non reproduit (décoratif sans fonction réelle)
 - micro / synthèse vocale (pas de TTS/STT dans le sujet) ;
 - barre de navigation mobile basse (chat / historique / school / settings) — aurait risqué
