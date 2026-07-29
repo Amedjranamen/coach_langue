@@ -17,6 +17,14 @@ import streamlit as st
 
 from agent import run_agent
 from prompts import SYSTEM_PROMPT, build_user_prompt, build_first_message_prompt
+from conversation import (
+    validate_user_message,
+    build_conversation_history_text,
+    count_exchanges,
+    get_last_user_message,
+    is_history_truncated,
+    MAX_MESSAGE_LENGTH,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -520,6 +528,9 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+exchange_count = count_exchanges(st.session_state.get("messages", []))
+turn_pill = f'<span class="pill">🗨️ Tour {exchange_count}</span>' if exchange_count > 0 else ""
+
 st.markdown(
     f"""
     <div class="lumina-hero">
@@ -529,6 +540,7 @@ st.markdown(
             <span class="pill">{LANGUAGE_DISPLAY[language]}</span>
             <span class="pill">🎯 {level}</span>
             <span class="pill">{TOPIC_ICONS[topic]} {topic}</span>
+            {turn_pill}
         </div>
     </div>
     """,
@@ -658,29 +670,37 @@ if len(st.session_state.messages) == 1:
 # ---------------------------------------------------------------------------
 # Saisie utilisateur
 # ---------------------------------------------------------------------------
+st.caption(f"✏️ Message limite a {MAX_MESSAGE_LENGTH} caracteres.")
 sentence = st.chat_input("Ecrivez votre message ici...")
 
 if sentence:
-    if not sentence.strip():
-        st.warning("Veuillez ecrire un message.")
+    last_user_message = get_last_user_message(st.session_state.messages)
+    is_valid, error_message = validate_user_message(sentence, last_user_message)
+
+    if not is_valid:
+        st.warning(error_message)
         st.stop()
 
     now_str = datetime.now().strftime("%H:%M")
     st.session_state.messages.append(
-        {"role": "user", "content": sentence, "time": now_str}
+        {"role": "user", "content": sentence.strip(), "time": now_str}
     )
-    render_user_bubble(sentence, now_str)
+    render_user_bubble(sentence.strip(), now_str)
 
-    conversation_history = ""
-    for message in st.session_state.messages[:-1]:
-        conversation_history += f"{message['role']}: {message['content']}\n"
+    if is_history_truncated(st.session_state.messages[:-1]):
+        st.caption(
+            "ℹ️ La conversation est longue : seuls les derniers echanges "
+            "sont transmis a l'agent pour garder des reponses rapides et pertinentes."
+        )
+
+    conversation_history = build_conversation_history_text(st.session_state.messages[:-1])
 
     user_prompt = build_user_prompt(
         language=language,
         level=level,
         topic=topic,
         conversation_history=conversation_history,
-        sentence=sentence,
+        sentence=sentence.strip(),
     )
 
     with st.spinner("L'agent reflechit..."):
