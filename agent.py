@@ -14,18 +14,9 @@ import os
 
 from dotenv import load_dotenv
 
-# Il est préférable d'importer la librairie ici. L'erreur d'importation
-# sera levée plus bas si elle n'est pas installée, pour garder la compatibilité.
-try:
-    import google.generativeai as genai
-except ImportError:
-    genai = None  # On gérera l'erreur dans la fonction si l'import a échoué.
-
 load_dotenv()
 
-# Le nom du modèle "gemini-3.5-flash" est incorrect.
-# "gemini-1.5-flash-latest" pointe vers la version la plus récente et performante du modèle Flash.
-MODEL_NAME = "gemini-1.5-flash-latest"
+MODEL_NAME = "gemini-3.5-flash"
 
 
 def run_agent(system_prompt, user_prompt, generation_config=None):
@@ -39,33 +30,16 @@ def run_agent(system_prompt, user_prompt, generation_config=None):
     Leve une exception explicite si la cle API est absente ou invalide,
     afin que app.py puisse l'afficher proprement a l'utilisateur.
     """
-    if not genai:
-        raise ImportError(
-            "La bibliotheque google-genai n'est pas installee. "
-            "Executez : pip install google-genai"
-        )
-
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise ValueError(
             "La cle GEMINI_API_KEY est absente. "
-            "Verifiez votre fichier .env a la racine du projet."
+            "Verifiez vos variables d'environnement sur Render ou dans le fichier .env."
         )
 
     try:
-        from google import genai
-    except ImportError as error:
-        raise ImportError(
-            "La bibliotheque google-genai n'est pas installee. "
-            "Executez : pip install google-genai"
-        ) from error
-
-    try:
-        from google.genai import types
-
         # Timeout explicite (en millisecondes) pour eviter un blocage
         # reseau indefini : au-dela de 30s sans reponse, on abandonne
-        # proprement plutot que de rester bloque sur le socket.
         client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(timeout=30000),
@@ -92,7 +66,4 @@ Demande de l'utilisateur :
         return response.text
 
     except Exception as error:
-        # On remonte une erreur claire, geree ensuite dans app.py.
-        # Si l'appel bloque tres longtemps avant d'echouer, cela vient
-        # generalement d'un souci reseau/proxy/VPN local, pas du code.
-        raise RuntimeError(f"Erreur lors de l'appel a l'API Gemini : {error}") from error
+        raise RuntimeError(f"Erreur lors de l'appel a l'API : {error}") from error
