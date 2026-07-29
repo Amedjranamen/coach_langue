@@ -11,37 +11,26 @@ Reference : Projet 0 fourni par l'enseignant (fonction _run_gemini).
 """
 
 import os
-from dotenv import load_dotenv
 
-# Imports globaux pour éviter les problèmes de portée (UnboundLocalError)
-try:
-    from google import genai
-    from google.genai import types
-except ImportError as err:
-    genai = None
-    types = None
+from dotenv import load_dotenv
 
 load_dotenv()
 
-MODEL_NAME = "gemini-2.5-flash"
+MODEL_NAME = "gemini-3.5-flash"
 
 
-def run_agent(system_prompt, user_prompt):
+def run_agent(system_prompt, user_prompt, generation_config=None):
     """
     Appelle le modele Gemini avec un prompt systeme et un prompt utilisateur,
     et renvoie le texte de la reponse.
 
+    Accepte une configuration de generation optionnelle pour ajuster des parametres
+    comme la "temperature".
+
     Leve une exception explicite si la cle API est absente ou invalide,
     afin que app.py puisse l'afficher proprement a l'utilisateur.
     """
-    if genai is None or types is None:
-        raise ImportError(
-            "La bibliotheque google-genai n'est pas installee. "
-            "Executez : pip install google-genai"
-        )
-
     api_key = os.getenv("GEMINI_API_KEY")
-
     if not api_key:
         raise ValueError(
             "La cle GEMINI_API_KEY est absente. "
@@ -64,14 +53,16 @@ Demande de l'utilisateur :
 {user_prompt}
 """
 
-        response = client.models.generate_content(
-            model=MODEL_NAME,
-            contents=full_prompt,
+        model = genai.GenerativeModel(
+            model_name=MODEL_NAME,
+            system_instruction=system_prompt,
+            generation_config=generation_config,
         )
 
-        if not response or not response.text:
-            raise RuntimeError("La reponse de l'API est vide.")
+        response = model.generate_content(user_prompt)
 
+        if not response.parts:
+            raise RuntimeError("La reponse de l'API est vide ou mal formee.")
         return response.text
 
     except Exception as error:
