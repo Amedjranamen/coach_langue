@@ -1,43 +1,103 @@
+# -*- coding: utf-8 -*-
 """
 test_prompts.py
----------------
-Binome 2 (G5 - DAR B, Groupe 3) : Script de test pour les prompts et réglages.
+----------------
+Binome 2 (G5 - DAR B, Groupe 3) : Prompt systeme & prompts.py
 
-Ce script sert de "laboratoire" pour tester rapidement les prompts système
-et les paramètres de génération de l'agent.
+Ce script teste le prompt systeme avec plusieurs combinaisons
+langue / niveau / sujet, pour verifier que :
+- le format en 5 sections est bien respecte ;
+- le vocabulaire s'adapte au niveau choisi ;
+- l'agent reste dans le sujet donne ;
+- le premier message (sans historique) fonctionne aussi.
 
-Pour l'utiliser :
-1. Modifiez les variables dans la section "CONFIGURATION DU TEST".
-2. Exécutez le script avec : python test_prompts.py
+A lancer avec : python test_prompts.py
 """
 
+import time
+
 from agent import run_agent
-from prompts import SYSTEM_PROMPTS
+from prompts import SYSTEM_PROMPT, build_user_prompt, build_first_message_prompt
 
-# --- CONFIGURATION DU TEST ---
 
-# 1. Choisissez le prompt système à tester depuis prompts.py
-prompt_a_tester = SYSTEM_PROMPTS["correction"]
+SCENARIOS = [
+    {
+        "nom": "Premier message - Anglais / Debutant / Voyage",
+        "type": "premier_message",
+        "language": "Anglais",
+        "level": "Debutant",
+        "topic": "Voyage",
+    },
+    {
+        "nom": "Phrase correcte - Anglais / Intermediaire / Travail",
+        "type": "message",
+        "language": "Anglais",
+        "level": "Intermediaire",
+        "topic": "Travail",
+        "history": "assistant: What do you do for work?",
+        "sentence": "I am working as a student developer at a small company.",
+    },
+    {
+        "nom": "Phrase avec erreur - Francais / Debutant / Presentation",
+        "type": "message",
+        "language": "Francais",
+        "level": "Debutant",
+        "topic": "Presentation",
+        "history": "assistant: Comment tu t'appelles ?",
+        "sentence": "Je m'appelle Marie et je suis étudiant en informatique.",  # accord fautif volontaire
+    },
+    {
+        "nom": "Reponse tres courte - Espagnol / Debutant / Loisirs",
+        "type": "message",
+        "language": "Espagnol",
+        "level": "Debutant",
+        "topic": "Loisirs",
+        "history": "assistant: Que te gusta hacer los fines de semana?",
+        "sentence": "Futbol.",
+    },
+    {
+        "nom": "Changement de sujet - Anglais / Intermediaire / Etudes -> Voyage",
+        "type": "message",
+        "language": "Anglais",
+        "level": "Intermediaire",
+        "topic": "Etudes",
+        "history": "assistant: What are you studying?\nuser: I study computer science.",
+        "sentence": "By the way, I would like to talk about my trip to Spain instead.",
+    },
+]
 
-# 2. Rédigez la phrase utilisateur à tester
-phrase_utilisateur = "Je suis aller au magasin pour acheter des pomme."
 
-# 3. (Optionnel) Ajustez les réglages de génération
-#    - temperature: Contrôle la créativité. 0 = déterministe, 1 = très créatif.
-#      Pour de la correction, une valeur basse (ex: 0.2) est recommandée.
-reglages = {"temperature": 0.2}
+def run_scenario(scenario):
+    print("=" * 70)
+    print(scenario["nom"])
+    print("=" * 70)
 
-# --- EXÉCUTION DU TEST ---
-
-if __name__ == "__main__":
-    print("--- Lancement du test de prompt ---")
-    print(f"Phrase Utilisateur : '{phrase_utilisateur}'")
-    print(f"Réglages : {reglages}")
-    print("\n... Appel de l'agent ...\n")
+    if scenario["type"] == "premier_message":
+        user_prompt = build_first_message_prompt(
+            language=scenario["language"],
+            level=scenario["level"],
+            topic=scenario["topic"],
+        )
+    else:
+        user_prompt = build_user_prompt(
+            language=scenario["language"],
+            level=scenario["level"],
+            topic=scenario["topic"],
+            conversation_history=scenario.get("history", ""),
+            sentence=scenario["sentence"],
+        )
 
     try:
-        reponse = run_agent(prompt_a_tester, phrase_utilisateur, reglages)
-        print("--- Réponse de l'agent ---\n")
+        reponse = run_agent(SYSTEM_PROMPT, user_prompt)
         print(reponse)
-    except Exception as e:
-        print(f"--- ERREUR ---\nUne erreur est survenue : {e}")
+    except Exception as error:
+        print(f"[ERREUR] {error}")
+
+    print()
+
+
+if __name__ == "__main__":
+    for i, scenario in enumerate(SCENARIOS):
+        run_scenario(scenario)
+        if i < len(SCENARIOS) - 1:
+            time.sleep(3)  # petite pause pour eviter de saturer l'API

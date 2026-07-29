@@ -1,51 +1,58 @@
-# Binôme 2 — Prompts & Réglages (G5, Projet 3 : Agent IA coach de langue)
+# Binôme 2 — Prompt système & prompts.py (G5, Projet 3 : Agent IA coach de langue)
 
 ## Ce qui a été fait
 
-Notre rôle est de définir, tester et affiner les instructions (prompts) données à l'agent IA, ainsi que ses réglages de génération. Pour cela, nous avons mis en place un environnement de travail propre et isolé :
+- **`prompts.py`** contient :
+  - `SYSTEM_PROMPT` : version affinée du prompt donné dans le sujet (section 7.3). On a ajouté
+    un **format de réponse strict en 5 sections** (Réponse naturelle / Correction / Explication /
+    Formulation plus naturelle / Question suivante), pour que l'affichage côté interface soit
+    prévisible.
+  - `build_user_prompt(language, level, topic, conversation_history, sentence)` : construit le
+    prompt utilisateur envoyé à chaque tour de conversation.
+  - `build_first_message_prompt(language, level, topic)` : prompt spécial pour le tout premier
+    message (l'agent se présente et pose la première question, sans rien à corriger).
 
--   **`prompts.py`** : Ce nouveau fichier centralise tous les "prompts système". Au lieu de les écrire directement dans le code de l'application, nous les stockons ici.
-    -   **Avantages** : Facilite la modification, la comparaison et le versionnage des prompts sans toucher à la logique de l'application.
-    -   **Structure** : Chaque prompt est une constante Python, et un dictionnaire `SYSTEM_PROMPTS` permet d'y accéder facilement par un nom clé (ex: `"correction"`).
+- **`test_prompts.py`** : 5 scénarios de test couvrant :
+  1. Premier message (Anglais/Débutant/Voyage)
+  2. Phrase correcte (Anglais/Intermédiaire/Travail)
+  3. Phrase avec une erreur d'accord (Français/Débutant/Présentation)
+  4. Réponse très courte, un seul mot (Espagnol/Débutant/Loisirs)
+  5. Changement de sujet en cours de conversation (Anglais/Intermédiaire)
 
--   **`test_prompts.py`** : Ce script est notre "laboratoire". Il permet de tester un prompt spécifique avec une phrase utilisateur et des réglages précis, directement dans le terminal.
-    -   **Utilisation** : Il suffit de modifier les variables de configuration en haut du fichier et de l'exécuter. La réponse de l'agent s'affiche, permettant une validation rapide.
+## Choix de conception
 
--   **Modification de `agent.py`** : La fonction `run_agent` a été légèrement modifiée pour supporter notre travail :
-    -   Elle accepte maintenant un paramètre optionnel `generation_config` pour passer des réglages comme la `temperature`.
-    -   Elle utilise la méthode `system_instruction` de l'API Gemini, qui est la manière recommandée de séparer les instructions de fond de la question de l'utilisateur.
+- **Format en 5 sections imposé** : facilite la lecture pour l'étudiant et, si besoin plus tard,
+  un parsing automatique côté interface (Binôme 3/4) pour styliser chaque bloc différemment.
+- **Adaptation du niveau gérée dans le prompt système**, pas par des prompts différents selon le
+  niveau : plus simple à maintenir, un seul `SYSTEM_PROMPT` pour tous les cas.
+- **`build_first_message_prompt` séparé** : le premier tour n'a pas de phrase à corriger, donc on
+  demande explicitement à l'agent de laisser "-" dans les sections Correction/Explication/
+  Formulation, plutôt que de le laisser improviser un format différent.
+- **Historique passé en texte brut** (`conversation_history`), au format `role: message` par
+  ligne — à construire côté Binôme 4 en parcourant `st.session_state.messages`, exactement comme
+  proposé dans le sujet.
 
-## Comment tester et travailler sur les prompts
+## Comment tester
 
-1.  **Ajouter/Modifier un prompt** :
-    -   Ouvrez `prompts.py`.
-    -   Modifiez un prompt existant (ex: `PROMPT_CORRECTION_BASE`) ou ajoutez-en un nouveau.
-    -   Si vous en ajoutez un nouveau, n'oubliez pas de l'ajouter au dictionnaire `SYSTEM_PROMPTS`.
+```bash
+python test_prompts.py
+```
 
-2.  **Tester le prompt** :
-    -   Ouvrez `test_prompts.py`.
-    -   Dans la section `CONFIGURATION DU TEST`, choisissez le prompt à tester, la phrase utilisateur et les réglages.
-    -   Exécutez le script :
-        ```bash
-        python test_prompts.py
-        ```
-    -   Analysez la réponse de l'agent dans le terminal. Répétez jusqu'à obtenir le résultat souhaité.
+Le script affiche, pour chaque scénario, la réponse complète de l'agent. À vérifier manuellement :
+- le format en 5 sections est bien respecté à chaque fois ;
+- le vocabulaire est plus simple en "Débutant" qu'en "Intermédiaire" ;
+- l'agent reste sur le sujet donné, sauf dans le scénario 5 où il doit suivre le changement de
+  sujet demandé par l'étudiant ;
+- aucune information inventée sur l'étudiant.
+
+⚠️ Je n'ai pas pu exécuter ce script moi-même (pas d'accès à l'API Gemini depuis mon environnement) :
+à lancer et vérifier de votre côté, avec le `agent.py` du Binôme 1 déjà en place dans le dossier.
 
 ## Pour les autres binômes
 
--   **Binôme 3 (Interface)** et **Binôme 4 (Historique)** : Pour utiliser un de nos prompts, importez le dictionnaire et passez le prompt désiré à la fonction `run_agent`.
-
-    ```python
-    # Exemple d'utilisation dans app.py
-    from agent import run_agent
-    from prompts import SYSTEM_PROMPTS
-
-    # ... dans votre logique d'application ...
-    user_input = "Je veux une correction"
-    system_prompt = SYSTEM_PROMPTS["correction"]
-    # Vous pouvez aussi passer des réglages
-    settings = {"temperature": 0.3}
-
-    response = run_agent(system_prompt, user_input, generation_config=settings)
-    # ... afficher la réponse ...
-    ```
+- **Binôme 3 (Interface)** : importer `SYSTEM_PROMPT` uniquement si besoin d'affichage/debug ;
+  l'essentiel est d'appeler `build_user_prompt(...)` / `build_first_message_prompt(...)` puis
+  `run_agent(SYSTEM_PROMPT, user_prompt)`.
+- **Binôme 4 (Historique)** : `conversation_history` doit être construit en concaténant les
+  messages de `st.session_state.messages` sous la forme `"role: contenu\n"`, puis passé tel quel
+  à `build_user_prompt`.

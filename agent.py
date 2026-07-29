@@ -53,7 +53,31 @@ def run_agent(system_prompt, user_prompt, generation_config=None):
         )
 
     try:
-        genai.configure(api_key=api_key)
+        from google import genai
+    except ImportError as error:
+        raise ImportError(
+            "La bibliotheque google-genai n'est pas installee. "
+            "Executez : pip install google-genai"
+        ) from error
+
+    try:
+        from google.genai import types
+
+        # Timeout explicite (en millisecondes) pour eviter un blocage
+        # reseau indefini : au-dela de 30s sans reponse, on abandonne
+        # proprement plutot que de rester bloque sur le socket.
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=30000),
+        )
+
+        full_prompt = f"""
+Instructions de l'agent :
+{system_prompt}
+
+Demande de l'utilisateur :
+{user_prompt}
+"""
 
         model = genai.GenerativeModel(
             model_name=MODEL_NAME,
@@ -68,5 +92,7 @@ def run_agent(system_prompt, user_prompt, generation_config=None):
         return response.text
 
     except Exception as error:
-        # On remonte une erreur claire, geree ensuite dans app.py
+        # On remonte une erreur claire, geree ensuite dans app.py.
+        # Si l'appel bloque tres longtemps avant d'echouer, cela vient
+        # generalement d'un souci reseau/proxy/VPN local, pas du code.
         raise RuntimeError(f"Erreur lors de l'appel a l'API Gemini : {error}") from error
